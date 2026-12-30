@@ -5,17 +5,17 @@ import org.crowkit.timetable_widget.jiaowu.JiaowuSelectedCourse
 
 /**
  * 把教务 SDK 返回的已选课程（一条记录可能包含多条上课安排）转换成应用内的 [Course] 列表。
- * 同一门课在周课表和小组件中使用相同的颜色。
+ * 同一门课在周课表和小组件中使用相同的颜色；班级只保存班级号（如 "03"），不保存 "课程代码-班级号"。
  */
 fun JiaowuSelectedCourse.toAppCourses(): List<Course> {
-    val key = courseCode.ifBlank { courseName }
-    val colorIndex = ScheduleLogic.stableColorIndex(key, COURSE_COLORS.size)
-    val baseId = pkid.ifBlank { "$courseCode-$classNumber" }
     val displayName = courseName.trim().ifEmpty { courseCode }
+    val colorIndex = ScheduleLogic.stableColorIndex(displayName, COURSE_COLORS.size)
+    val baseId = pkid.ifBlank { "$courseCode-$classNumber" }
     return mergeSameSlotSchedules(schedules).mapIndexed { index, (schedule, weekText) ->
         Course(
             id = "jw:$baseId:$index",
             name = displayName,
+            shortName = "",
             teacher = teacher.trim(),
             location = schedule.location,
             weekday = schedule.weekday,
@@ -25,8 +25,9 @@ fun JiaowuSelectedCourse.toAppCourses(): List<Course> {
             weekText = weekText,
             source = SOURCE_JW,
             courseCode = courseCode,
-            classCode = classCode,
+            classNumber = classNumber,
             credit = formatCredit(credits),
+            note = "",
             colorIndex = colorIndex,
         )
     }

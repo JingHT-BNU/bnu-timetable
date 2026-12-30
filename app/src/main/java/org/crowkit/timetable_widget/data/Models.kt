@@ -46,10 +46,16 @@ data class SemesterConfig(
     }
 }
 
-/** 一条上课安排（同一门课的不同上课时间会拆成多条）。 */
+/**
+ * 一条上课安排（同一门课的不同上课时间会拆成多条）。
+ *
+ * 课程级（同名课程共用）：[name]、[shortName]、[courseCode]、[classNumber]、[credit]、[note]、[colorIndex]。
+ * 安排级（每条可不同）：[teacher]、[location]、[weekday]、[startPeriod]、[endPeriod]、[weeks]、[weekText]。
+ */
 data class Course(
     val id: String,
     val name: String,
+    val shortName: String = "",
     val teacher: String = "",
     val location: String = "",
     /** 1 = 周一 … 7 = 周日。 */
@@ -62,11 +68,16 @@ data class Course(
     val weekText: String = "",
     val source: String = SOURCE_MANUAL,
     val courseCode: String = "",
-    val classCode: String = "",
+    /** 班级号（仅保存班级号，如 "03"，不保存 "课程代码-班级号"）。 */
+    val classNumber: String = "",
     val credit: String = "",
+    val note: String = "",
     val colorIndex: Int = 0,
 ) {
     val isSynced: Boolean get() = source == SOURCE_JW
+
+    /** 课表与桌面小组件中展示的名称：有简称时显示简称。 */
+    val displayName: String get() = shortName.ifBlank { name }
 
     fun toJson(): JSONObject {
         val weekArray = JSONArray()
@@ -74,6 +85,7 @@ data class Course(
         return JSONObject()
             .put("id", id)
             .put("name", name)
+            .put("shortName", shortName)
             .put("teacher", teacher)
             .put("location", location)
             .put("weekday", weekday)
@@ -83,8 +95,9 @@ data class Course(
             .put("weekText", weekText)
             .put("source", source)
             .put("courseCode", courseCode)
-            .put("classCode", classCode)
+            .put("classNumber", classNumber)
             .put("credit", credit)
+            .put("note", note)
             .put("colorIndex", colorIndex)
     }
 
@@ -103,9 +116,15 @@ data class Course(
                     if (week > 0) weeks.add(week)
                 }
             }
+            // 兼容旧版本数据：旧字段 classCode 形如 "PHY11001-03"，只保留班级号 "03"
+            val classNumber = json.optString("classNumber").ifEmpty {
+                val legacy = json.optString("classCode")
+                if (legacy.contains('-')) legacy.substringAfterLast('-') else legacy
+            }
             return Course(
                 id = id,
                 name = name,
+                shortName = json.optString("shortName"),
                 teacher = json.optString("teacher"),
                 location = json.optString("location"),
                 weekday = weekday,
@@ -115,8 +134,9 @@ data class Course(
                 weekText = json.optString("weekText"),
                 source = json.optString("source").ifEmpty { SOURCE_MANUAL },
                 courseCode = json.optString("courseCode"),
-                classCode = json.optString("classCode"),
+                classNumber = classNumber,
                 credit = json.optString("credit"),
+                note = json.optString("note"),
                 colorIndex = json.optInt("colorIndex", 0),
             )
         }

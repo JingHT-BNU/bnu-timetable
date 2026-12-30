@@ -222,8 +222,6 @@ private fun subtitle(plan: WidgetPlan): String {
     val status = when {
         !plan.inTeachingRange -> "不在教学周内"
         plan.showTomorrow -> if (plan.dayTotalCount == 0) "明天没有课程" else "共 ${plan.dayTotalCount} 门课"
-        plan.dayTotalCount == 0 -> "今天没有课程"
-        plan.courses.isEmpty() -> "已全部结束"
         else -> "还有 ${plan.courses.size} 门课"
     }
     return datePart + weekPart + " · " + status
@@ -243,10 +241,9 @@ private fun UnconfiguredBody() {
 @Composable
 private fun EmptyBody(plan: WidgetPlan) {
     val (title, hint) = when {
-        !plan.inTeachingRange -> "不在教学周内" to "请打开应用检查学年学期与第一周日期"
-        plan.showTomorrow -> "明天没有课程" to "点击小组件查看整周课表"
-        plan.dayTotalCount == 0 -> "今天没有课程" to "点击小组件查看整周课表"
-        else -> "今天的课程已全部结束" to "21:00 后将显示明天的课程"
+        !plan.inTeachingRange -> "不在教学周内" to "点击小组件查看课表"
+        plan.showTomorrow -> "明天没有课程" to "点击小组件查看课表"
+        else -> "今天没有课程" to "点击小组件查看课表"
     }
     Box(modifier = GlanceModifier.fillMaxSize().padding(top = 6.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -288,7 +285,7 @@ private fun CourseRow(course: Course, plan: WidgetPlan, compact: Boolean) {
         Spacer(GlanceModifier.width(8.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = course.name,
+                text = course.displayName,
                 style = TextStyle(fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.Bold, color = WidgetColors.textPrimary),
                 maxLines = 1,
             )

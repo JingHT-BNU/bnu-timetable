@@ -17,9 +17,11 @@ class ScheduleLogicTest {
         start: Int,
         end: Int,
         weeks: List<Int> = (1..16).toList(),
+        shortName: String = "",
     ) = Course(
         id = id,
         name = id,
+        shortName = shortName,
         weekday = weekday,
         startPeriod = start,
         endPeriod = end,
@@ -78,12 +80,48 @@ class ScheduleLogicTest {
         assertEquals(2, plan.dayTotalCount)
         assertTrue(plan.isOngoing(courses[0]))
         assertFalse(plan.isOngoing(courses[1]))
+    }
 
-        // 11:40 时 B 刚好结束（end == now），今天课程全部结束
-        val ended = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 11, 40), semester, courses)
-        assertTrue(ended.courses.isEmpty())
-        assertEquals(2, ended.dayTotalCount)
-        assertFalse(ended.showTomorrow)
+    @Test
+    fun widgetAfterAllCoursesEndedShowsTomorrow() {
+        val courses = listOf(
+            course("A", weekday = 1, start = 1, end = 2),
+            course("B", weekday = 1, start = 3, end = 4),
+            course("T1", weekday = 2, start = 1, end = 2),
+            course("T2", weekday = 2, start = 9, end = 11, weeks = listOf(2, 4)),
+        )
+        // 11:40：今天最后一节课刚好结束 → 直接展示明天（第 2 周周二）全天课程
+        val plan = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 11, 40), semester, courses)
+        assertTrue(plan.configured)
+        assertTrue(plan.showTomorrow)
+        assertEquals(LocalDate.of(2026, 9, 15), plan.date)
+        assertEquals(2, plan.week)
+        assertEquals(listOf("T1", "T2"), plan.courses.map { it.id })
+        assertEquals(2, plan.dayTotalCount)
+
+        // 20:59 仍是明天课表
+        val lateEvening = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 20, 59), semester, courses)
+        assertTrue(lateEvening.showTomorrow)
+        assertEquals(listOf("T1", "T2"), lateEvening.courses.map { it.id })
+    }
+
+    @Test
+    fun widgetWithoutAnyCourseTodayShowsTomorrow() {
+        val courses = listOf(course("D", weekday = 2, start = 1, end = 2))
+        // 周一没有任何课：也展示明天（周二）的课程
+        val plan = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 8, 0), semester, courses)
+        assertTrue(plan.showTomorrow)
+        assertEquals(LocalDate.of(2026, 9, 15), plan.date)
+        assertEquals(listOf("D"), plan.courses.map { it.id })
+        assertEquals(1, plan.dayTotalCount)
+
+        // 明天也没有课：showTomorrow 仍为 true，列表为空，日期为明天
+        val emptyPlan = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 15, 22, 0), semester, courses)
+        // 21:00 后：明天是周三（第 2 周），没有课
+        assertTrue(emptyPlan.showTomorrow)
+        assertEquals(LocalDate.of(2026, 9, 16), emptyPlan.date)
+        assertTrue(emptyPlan.courses.isEmpty())
+        assertEquals(0, emptyPlan.dayTotalCount)
     }
 
     @Test
@@ -94,11 +132,7 @@ class ScheduleLogicTest {
             course("T2", weekday = 2, start = 9, end = 11, weeks = listOf(2, 4)),
             course("T3", weekday = 2, start = 3, end = 4, weeks = listOf(3)),
         )
-        // 20:59 仍然是今天
-        val before = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 20, 59), semester, courses)
-        assertFalse(before.showTomorrow)
-        assertTrue(before.courses.isEmpty())
-        // 21:00 起切换为明天（第 2 周周二）全天课程，按节次排序
+        // 21:00 起切换为明天（第 2 周周二）全天课程
         val after = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 21, 0), semester, courses)
         assertTrue(after.showTomorrow)
         assertEquals(LocalDate.of(2026, 9, 15), after.date)
@@ -112,20 +146,29 @@ class ScheduleLogicTest {
         val empty = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 9, 0), null, emptyList())
         assertFalse(empty.configured)
 
+        // 距离开学还有很久：今天、明天都不在教学周内
         val outOfTerm = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 8, 1, 9, 0), semester, listOf(course("A", 6, 1, 2)))
         assertTrue(outOfTerm.configured)
         assertFalse(outOfTerm.inTeachingRange)
         assertTrue(outOfTerm.courses.isEmpty())
+
+        // 开学前一天：今天不在教学周内，但明天（第一周周一）有课，展示明天课程
+        val dayBefore = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 6, 15, 0), semester, listOf(course("A", 1, 1, 2)))
+        assertTrue(dayBefore.showTomorrow)
+        assertEquals(LocalDate.of(2026, 9, 7), dayBefore.date)
+        assertTrue(dayBefore.inTeachingRange)
+        assertEquals(1, dayBefore.week)
+        assertEquals(listOf("A"), dayBefore.courses.map { it.id })
     }
 
     @Test
-    fun nextBoundaryPicksCourseStartEndAndNinePm() {
+    fun nextBoundaryPicksCourseStartEndNinePmAndMidnight() {
         val courses = listOf(
             course("A", weekday = 1, start = 1, end = 2),
             course("B", weekday = 1, start = 3, end = 4),
             course("T", weekday = 2, start = 9, end = 11),
         )
-        // 09:00 -> A 09:40 结束
+        // 09:00 -> A 09:40 结束（B 还在，仍展示今天）
         assertEquals(
             LocalDateTime.of(2026, 9, 14, 9, 40),
             ScheduleLogic.nextBoundary(LocalDateTime.of(2026, 9, 14, 9, 0), semester, courses),
@@ -135,9 +178,9 @@ class ScheduleLogicTest {
             LocalDateTime.of(2026, 9, 14, 10, 0),
             ScheduleLogic.nextBoundary(LocalDateTime.of(2026, 9, 14, 9, 45), semester, courses),
         )
-        // 11:45 -> 21:00 切换为明日课表
+        // 11:45 -> 今天已全部结束，正在展示明天课表；下一次变化是次日零点
         assertEquals(
-            LocalDateTime.of(2026, 9, 14, 21, 0),
+            LocalDateTime.of(2026, 9, 15, 0, 0),
             ScheduleLogic.nextBoundary(LocalDateTime.of(2026, 9, 14, 11, 45), semester, courses),
         )
         // 21:30 -> 次日零点（“明天”变“今天”）
@@ -145,6 +188,30 @@ class ScheduleLogicTest {
             LocalDateTime.of(2026, 9, 15, 0, 0),
             ScheduleLogic.nextBoundary(LocalDateTime.of(2026, 9, 14, 21, 30), semester, courses),
         )
+    }
+
+    @Test
+    fun nextBoundaryUsesNinePmWhenLateCourseStillOngoing() {
+        // 第 12 节 20:45-21:30：20:50 时仍在“今天”，21:00 先切换到明天课表
+        val courses = listOf(
+            course("L", weekday = 1, start = 11, end = 12),
+            course("T", weekday = 2, start = 1, end = 2),
+        )
+        val plan = ScheduleLogic.widgetPlan(LocalDateTime.of(2026, 9, 14, 20, 50), semester, courses)
+        assertFalse(plan.showTomorrow)
+        assertEquals(listOf("L"), plan.courses.map { it.id })
+        assertEquals(
+            LocalDateTime.of(2026, 9, 14, 21, 0),
+            ScheduleLogic.nextBoundary(LocalDateTime.of(2026, 9, 14, 20, 50), semester, courses),
+        )
+    }
+
+    @Test
+    fun shortNameIsUsedForDisplay() {
+        val plain = course("毛泽东思想和中国特色社会主义理论体系概论", 2, 9, 10)
+        assertEquals("毛泽东思想和中国特色社会主义理论体系概论", plain.displayName)
+        val shortened = plain.copy(shortName = "毛概")
+        assertEquals("毛概", shortened.displayName)
     }
 
     @Test

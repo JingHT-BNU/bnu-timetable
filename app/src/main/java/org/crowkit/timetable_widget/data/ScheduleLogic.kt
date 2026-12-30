@@ -8,12 +8,12 @@ import java.time.temporal.ChronoUnit
 /** 小组件在某一个时刻展示的内容。 */
 data class WidgetPlan(
     val configured: Boolean,
-    /** true 表示 21:00 之后，展示明天全天课程。 */
+    /** true 表示展示明天全天课程（21:00 之后，或今天课程已全部结束）。 */
     val showTomorrow: Boolean,
     val date: LocalDate,
     val week: Int?,
     val inTeachingRange: Boolean,
-    /** 要展示的课程列表（21:00 前只包含尚未结束的课程）。 */
+    /** 要展示的课程列表（展示今天时只包含尚未结束的课程）。 */
     val courses: List<Course>,
     /** 当天（或明天）全天的课程总数。 */
     val dayTotalCount: Int,
@@ -67,7 +67,8 @@ object ScheduleLogic {
 
     /**
      * 小组件展示规则：
-     * - 每天 21:00 前：展示今天尚未结束的课程（正在上的课也会保留，并标记为“上课中”）
+     * - 每天 21:00 前：展示今天尚未结束的课程（正在上的课保留并标记“上课中”）；
+     *   如果今天课程已全部结束（或今天没有课），则展示明天全天的课程
      * - 每天 21:00 起：展示明天全天的课程
      */
     fun widgetPlan(now: LocalDateTime, semester: SemesterConfig?, courses: List<Course>): WidgetPlan {
@@ -85,7 +86,8 @@ object ScheduleLogic {
                 now = now,
             )
         }
-        if (minute >= TOMORROW_SWITCH_MINUTE) {
+
+        fun tomorrowPlan(): WidgetPlan {
             val tomorrow = today.plusDays(1)
             val week = weekOf(tomorrow, semester.firstWeekMonday)
             val inRange = week in 1..DISPLAY_WEEK_MAX
@@ -101,10 +103,17 @@ object ScheduleLogic {
                 now = now,
             )
         }
+
+        if (minute >= TOMORROW_SWITCH_MINUTE) return tomorrowPlan()
+
         val week = weekOf(today, semester.firstWeekMonday)
         val inRange = week in 1..DISPLAY_WEEK_MAX
-        val all = if (inRange) coursesOn(today, week, courses) else emptyList()
-        val remaining = all.filter { PeriodTimes.endMinutes(it.endPeriod) > minute }
+        val allToday = if (inRange) coursesOn(today, week, courses) else emptyList()
+        val remaining = allToday.filter { PeriodTimes.endMinutes(it.endPeriod) > minute }
+        if (remaining.isEmpty()) {
+            // 今天课程已全部结束（或今天没有课）：直接展示明天全天的课程
+            return tomorrowPlan()
+        }
         return WidgetPlan(
             configured = true,
             showTomorrow = false,
@@ -112,35 +121,30 @@ object ScheduleLogic {
             week = week,
             inTeachingRange = inRange,
             courses = remaining,
-            dayTotalCount = all.size,
+            dayTotalCount = allToday.size,
             now = now,
         )
     }
 
     /**
      * 下一次小组件内容会发生变化的时刻：
-     * 当天 21:00、下一节课开始/结束、或 21:00 之后的次日零点。
+     * - 正在展示今天剩余课程时：下一节课开始/结束，或 21:00 切换为明天课表
+     * - 正在展示明天全天课程时（21:00 后或今天已结束）：次日零点（“明天”变成“今天”）
      */
     fun nextBoundary(now: LocalDateTime, semester: SemesterConfig?, courses: List<Course>): LocalDateTime {
         val today = now.toLocalDate()
+        val plan = widgetPlan(now, semester, courses)
+        if (!plan.configured || plan.showTomorrow) {
+            return today.plusDays(1).atStartOfDay()
+        }
         val minute = now.hour * 60 + now.minute
         val candidates = mutableListOf<LocalDateTime>()
-        val atTwentyOne = today.atTime(21, 0)
-        if (minute < TOMORROW_SWITCH_MINUTE) {
-            candidates.add(atTwentyOne)
-            if (semester != null) {
-                val week = weekOf(today, semester.firstWeekMonday)
-                if (week in 1..DISPLAY_WEEK_MAX) {
-                    coursesOn(today, week, courses).forEach { course ->
-                        val start = PeriodTimes.startMinutes(course.startPeriod)
-                        val end = PeriodTimes.endMinutes(course.endPeriod)
-                        if (start > minute) candidates.add(today.atStartOfDay().plusMinutes(start.toLong()))
-                        if (end > minute) candidates.add(today.atStartOfDay().plusMinutes(end.toLong()))
-                    }
-                }
-            }
-        } else {
-            candidates.add(today.plusDays(1).atStartOfDay())
+        candidates.add(today.atTime(21, 0))
+        plan.courses.forEach { course ->
+            val start = PeriodTimes.startMinutes(course.startPeriod)
+            val end = PeriodTimes.endMinutes(course.endPeriod)
+            if (start > minute) candidates.add(today.atStartOfDay().plusMinutes(start.toLong()))
+            if (end > minute) candidates.add(today.atStartOfDay().plusMinutes(end.toLong()))
         }
         return candidates.filter { it.isAfter(now) }.minOrNull() ?: today.plusDays(1).atStartOfDay()
     }
@@ -168,7 +172,7 @@ object ScheduleLogic {
     fun weekLabel(course: Course): String =
         course.weekText.trim().ifEmpty { WeekSpec.compact(course.weeks) }
 
-    /** 根据课程代码/名称生成稳定的颜色下标，保证同一门课在周课表和小组件中颜色一致。 */
+    /** 根据课程名称生成稳定的颜色下标，保证同名课程在周课表和小组件中颜色一致。 */
     fun stableColorIndex(key: String, paletteSize: Int): Int {
         if (paletteSize <= 0) return 0
         return Math.floorMod(key.hashCode(), paletteSize)

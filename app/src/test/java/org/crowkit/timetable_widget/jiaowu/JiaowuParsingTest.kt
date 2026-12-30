@@ -90,10 +90,13 @@ class JiaowuParsingTest {
         )
         val selected = JiaowuSelectedCourse.fromApi(json)
         assertEquals("PHY11001-03", selected.classCode)
+        assertEquals("03", selected.classNumber)
         assertEquals("晁伟", selected.teacher)
         assertEquals(2, selected.schedules.size)
         val courses = selected.toAppCourses()
         assertEquals(2, courses.size)
+        // 只保存班级号（03），不保存 "PHY11001-03"
+        assertTrue(courses.all { it.classNumber == "03" })
         assertEquals(listOf("电106", "十110"), courses.map { it.location })
         assertEquals(listOf(1, 3), courses.map { it.weekday })
         assertEquals("4", courses[0].credit)
