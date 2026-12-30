@@ -59,9 +59,13 @@ import org.crowkit.timetable_widget.data.weekBounds
 import org.crowkit.timetable_widget.widget.TimetableWidgetReceiver
 import java.util.UUID
 
+/** 上课安排编辑弹窗的请求：initial 为空表示为 group 添加一条新安排。 */
+private data class EntryDialogRequest(val initial: Course?, val group: Course)
+
 /**
  * 应用根界面：没有顶部标题栏，底部为 46dp 紧凑导航（课表 / 课程 / 设置）。
- * 课程列表与课表之间通过「同名课程」关联打开课程详情 / 编辑弹窗。
+ * 课程列表中点击课程卡片 / 课表中点击课程块 → 课程详情弹窗；
+ * 课程级信息由详情弹窗标题右侧的编辑按钮修改，上课安排由各条安排右侧的编辑按钮修改。
  */
 @Composable
 fun TimetableApp() {
@@ -72,11 +76,14 @@ fun TimetableApp() {
     val syncState by controller.syncState.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    // 课程详情 / 编辑弹窗状态
+    // 课程详情弹窗（按课程全名定位）
     var groupName by remember { mutableStateOf<String?>(null) }
-    var showEditDialog by remember { mutableStateOf(false) }
-    var editingEntry by remember { mutableStateOf<Course?>(null) }
-    var editTemplate by remember { mutableStateOf<Course?>(null) }
+    // 新建课程弹窗
+    var showCreateDialog by remember { mutableStateOf(false) }
+    // 课程级信息编辑弹窗
+    var infoEditTarget by remember { mutableStateOf<Course?>(null) }
+    // 上课安排编辑 / 添加弹窗
+    var entryDialog by remember { mutableStateOf<EntryDialogRequest?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -137,11 +144,7 @@ fun TimetableApp() {
                 )
                 1 -> CoursesScreen(
                     data = data,
-                    onAdd = {
-                        editingEntry = null
-                        editTemplate = null
-                        showEditDialog = true
-                    },
+                    onAdd = { showCreateDialog = true },
                     onCourseClick = { groupName = it.name },
                     onDeleteGroup = { name ->
                         repo.deleteCourseGroup(name)
@@ -154,18 +157,13 @@ fun TimetableApp() {
                     syncState = syncState,
                     onSaveSemester = { config -> repo.saveSemester(config) },
                     onSync = { username, password -> controller.sync(username, password) },
-                    onClearSynced = {
-                        repo.clearSyncedCourses()
-                        controller.resetSyncState()
-                        showMessage("已清除教务课程")
-                    },
                     onAddToHome = { addWidgetToHome() },
                 )
             }
         }
     }
 
-    // 同名课程详情 / 编辑弹窗
+    // 同名课程详情弹窗
     val weekRange = remember(data.courses) { weekBounds(data.courses) }
     val currentGroupName = groupName
     if (currentGroupName != null) {
@@ -173,27 +171,28 @@ fun TimetableApp() {
         if (groupCourses.isEmpty()) {
             LaunchedEffect(currentGroupName) { groupName = null }
         } else {
+            val groupFirst = groupCourses.first()
             CourseGroupDialog(
                 groupName = currentGroupName,
                 courses = groupCourses,
                 weekRange = weekRange,
                 onDismiss = { groupName = null },
+                onEditInfo = {
+                    groupName = null
+                    infoEditTarget = groupFirst
+                },
                 onEditEntry = { entry ->
                     groupName = null
-                    editingEntry = entry
-                    editTemplate = null
-                    showEditDialog = true
+                    entryDialog = EntryDialogRequest(initial = entry, group = groupFirst)
                 },
                 onAddEntry = { template ->
                     groupName = null
-                    editingEntry = null
-                    editTemplate = template
-                    showEditDialog = true
+                    entryDialog = EntryDialogRequest(initial = null, group = template)
                 },
                 onDeleteEntry = { entry ->
                     repo.deleteCourse(entry.id)
                     if (groupCourses.size <= 1) groupName = null
-                    showMessage("已删除一条上课安排")
+                    showMessage("已删除一条安排")
                 },
                 onDeleteGroup = {
                     repo.deleteCourseGroup(currentGroupName)
@@ -204,28 +203,54 @@ fun TimetableApp() {
         }
     }
 
-    if (showEditDialog) {
-        CourseEditDialog(
-            initial = editingEntry,
-            groupTemplate = editTemplate,
-            onDismiss = {
-                showEditDialog = false
-                editingEntry = null
-                editTemplate = null
+    // 课程级信息编辑弹窗（详情弹窗标题右侧编辑按钮）
+    val editingInfo = infoEditTarget
+    if (editingInfo != null) {
+        CourseInfoEditDialog(
+            initial = editingInfo,
+            onDismiss = { infoEditTarget = null },
+            onSave = { updated ->
+                repo.updateCourseInfo(editingInfo.name, updated)
+                infoEditTarget = null
+                // 保存后重新打开详情弹窗（可能已改名）
+                groupName = updated.name
+                showMessage("已保存「${updated.displayName}」")
             },
+        )
+    }
+
+    // 上课安排编辑 / 添加弹窗
+    val request = entryDialog
+    if (request != null) {
+        CourseEntryDialog(
+            initial = request.initial,
+            group = request.group,
+            onDismiss = { entryDialog = null },
             onSave = { draft ->
-                val original = editingEntry
+                val original = request.initial
                 if (original != null) {
-                    repo.updateCourse(original, draft)
-                    showMessage("已保存「${draft.displayName}」")
+                    repo.updateCourseEntry(original, draft)
+                    showMessage("已保存安排")
                 } else {
-                    val added = draft.copy(id = "manual:${UUID.randomUUID()}")
-                    repo.addCourse(added)
-                    showMessage("已添加「${added.displayName}」")
+                    repo.addCourse(draft.copy(id = "manual:${UUID.randomUUID()}"))
+                    showMessage("已添加安排")
                 }
-                showEditDialog = false
-                editingEntry = null
-                editTemplate = null
+                entryDialog = null
+                // 保存后回到该课程的详情弹窗
+                groupName = request.group.name
+            },
+        )
+    }
+
+    // 新建课程弹窗
+    if (showCreateDialog) {
+        CourseCreateDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreate = { draft ->
+                val added = draft.copy(id = "manual:${UUID.randomUUID()}")
+                repo.addCourse(added)
+                showCreateDialog = false
+                showMessage("已添加「${added.displayName}」")
             },
         )
     }

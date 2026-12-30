@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -60,57 +61,199 @@ import org.crowkit.timetable_widget.data.COURSE_COLORS
 import org.crowkit.timetable_widget.data.Course
 import org.crowkit.timetable_widget.data.PeriodTimes
 import org.crowkit.timetable_widget.data.ScheduleLogic
-import org.crowkit.timetable_widget.data.SOURCE_MANUAL
 import org.crowkit.timetable_widget.data.WeekSpec
 import org.crowkit.timetable_widget.data.courseColorAt
 import org.crowkit.timetable_widget.data.entryPlaceLine
 import org.crowkit.timetable_widget.data.entryScheduleLine
 import org.crowkit.timetable_widget.data.uniqueSortedEntries
-import org.crowkit.timetable_widget.data.weekDisplayOrEmpty
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * 添加 / 编辑一条上课安排。
- * - [initial] 不为空：编辑已有安排（课程级信息会同步到全部同名课程）
- * - [initial] 为空、[groupTemplate] 不为空：为已有同名课程添加一条新的上课安排
- * - 两者都为空：新建课程
- */
+// ---------------------------------------------------------------------------
+// 公用的表单小组件
+// ---------------------------------------------------------------------------
+
 @Composable
-fun CourseEditDialog(
-    initial: Course?,
-    groupTemplate: Course?,
-    onDismiss: () -> Unit,
-    onSave: (Course) -> Unit,
-) {
-    val base = initial ?: groupTemplate
-    var name by rememberSaveable { mutableStateOf(base?.name ?: "") }
-    var shortName by rememberSaveable { mutableStateOf(base?.shortName ?: "") }
-    var teacher by rememberSaveable { mutableStateOf(initial?.teacher ?: "") }
-    var location by rememberSaveable { mutableStateOf(initial?.location ?: "") }
-    var weekday by rememberSaveable { mutableIntStateOf(initial?.weekday?.coerceIn(1, 7) ?: 1) }
-    var startPeriod by rememberSaveable { mutableIntStateOf(initial?.startPeriod?.coerceIn(1, PeriodTimes.COUNT) ?: 1) }
-    var endPeriod by rememberSaveable { mutableIntStateOf(initial?.endPeriod?.coerceIn(1, PeriodTimes.COUNT) ?: 2) }
-    var weeksText by rememberSaveable {
-        mutableStateOf(initial?.let { it.weekText.trim().ifEmpty { WeekSpec.compact(it.weeks) } } ?: "1-16")
+private fun FieldLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun WeekdayChips(weekday: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (day in 1..7) {
+            FilterChip(
+                selected = weekday == day,
+                onClick = { onSelect(day) },
+                label = { Text(ScheduleLogic.weekdayName(day)) },
+            )
+        }
     }
-    var classNumber by rememberSaveable { mutableStateOf(base?.classNumber ?: "") }
-    var courseCode by rememberSaveable { mutableStateOf(base?.courseCode ?: "") }
-    var credit by rememberSaveable { mutableStateOf(base?.credit ?: "") }
-    var note by rememberSaveable { mutableStateOf(base?.note ?: "") }
-    // -1 表示按课程名称自动配色
-    var colorIndex by rememberSaveable { mutableIntStateOf(base?.colorIndex ?: -1) }
+}
+
+@Composable
+private fun PeriodRangePicker(
+    startPeriod: Int,
+    endPeriod: Int,
+    onStartChange: (Int) -> Unit,
+    onEndChange: (Int) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PeriodDropdown(
+            label = "开始",
+            selected = startPeriod,
+            options = (1..PeriodTimes.COUNT).toList(),
+        ) { picked ->
+            onStartChange(picked)
+            if (endPeriod < picked) onEndChange(picked)
+        }
+        Text(
+            text = " 至 ",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PeriodDropdown(
+            label = "结束",
+            selected = endPeriod,
+            options = (startPeriod..PeriodTimes.COUNT).toList(),
+            onSelect = onEndChange,
+        )
+    }
+}
+
+@Composable
+private fun WeeksField(weeksText: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = weeksText,
+        onValueChange = onValueChange,
+        label = { Text("周次 *") },
+        supportingText = { Text("如 1-16、1-16单周、1-16双周") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ColorPicker(colorIndex: Int, onSelect: (Int) -> Unit) {
+    FieldLabel("课程颜色")
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = colorIndex == -1,
+            onClick = { onSelect(-1) },
+            label = { Text("自动") },
+        )
+        for (index in COURSE_COLORS.indices) {
+            val palette = courseColorAt(index)
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color(palette.accent))
+                    .then(
+                        if (colorIndex == index) {
+                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (colorIndex == index) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "已选择颜色",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeriodDropdown(label: String, selected: Int, options: List<Int>, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text("$label ${selected}节", fontSize = 13.sp)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { period ->
+                DropdownMenuItem(
+                    text = { Text("第${period}节  ${PeriodTimes.startLabel(period)}-${PeriodTimes.endLabel(period)}") },
+                    onClick = {
+                        onSelect(period)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactIconButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun FormError(message: String?) {
+    message?.let {
+        Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 新建课程（课程级信息 + 第一条上课安排）
+// ---------------------------------------------------------------------------
+
+/** 手动添加一门新课程：包含课程级信息与第一条上课安排。 */
+@Composable
+fun CourseCreateDialog(
+    onDismiss: () -> Unit,
+    onCreate: (Course) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var shortName by rememberSaveable { mutableStateOf("") }
+    var classNumber by rememberSaveable { mutableStateOf("") }
+    var credit by rememberSaveable { mutableStateOf("") }
+    var courseCode by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var colorIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var teacher by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var weekday by rememberSaveable { mutableIntStateOf(1) }
+    var startPeriod by rememberSaveable { mutableIntStateOf(1) }
+    var endPeriod by rememberSaveable { mutableIntStateOf(2) }
+    var weeksText by rememberSaveable { mutableStateOf("1-16") }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (initial == null) "添加课程" else "编辑课程",
-                fontWeight = FontWeight.Bold,
-            )
-        },
+        title = { Text("添加课程", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -130,68 +273,6 @@ fun CourseEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = teacher,
-                        onValueChange = { teacher = it },
-                        label = { Text("教师") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = location,
-                        onValueChange = { location = it },
-                        label = { Text("地点") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                FieldLabel("星期")
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (day in 1..7) {
-                        FilterChip(
-                            selected = weekday == day,
-                            onClick = { weekday = day },
-                            label = { Text(ScheduleLogic.weekdayName(day)) },
-                        )
-                    }
-                }
-
-                FieldLabel("节次")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PeriodDropdown(
-                        label = "开始",
-                        selected = startPeriod,
-                        options = (1..PeriodTimes.COUNT).toList(),
-                    ) { picked ->
-                        startPeriod = picked
-                        if (endPeriod < picked) endPeriod = picked
-                    }
-                    Text(
-                        text = " 至 ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    PeriodDropdown(
-                        label = "结束",
-                        selected = endPeriod,
-                        options = (startPeriod..PeriodTimes.COUNT).toList(),
-                    ) { picked -> endPeriod = picked }
-                }
-
-                OutlinedTextField(
-                    value = weeksText,
-                    onValueChange = { weeksText = it; error = null },
-                    label = { Text("周次 *") },
-                    supportingText = { Text("如 1-16、1-16单周、1-16双周") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = classNumber,
@@ -223,54 +304,37 @@ fun CourseEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                ColorPicker(colorIndex = colorIndex, onSelect = { colorIndex = it })
 
-                FieldLabel("课程颜色")
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = colorIndex == -1,
-                        onClick = { colorIndex = -1 },
-                        label = { Text("自动") },
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = teacher,
+                        onValueChange = { teacher = it },
+                        label = { Text("教师") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
                     )
-                    for (index in COURSE_COLORS.indices) {
-                        val palette = courseColorAt(index)
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(palette.accent))
-                                .then(
-                                    if (colorIndex == index) {
-                                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable { colorIndex = index },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (colorIndex == index) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "已选择颜色",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                error?.let { message ->
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it },
+                        label = { Text("地点") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
                     )
                 }
+                FieldLabel("星期")
+                WeekdayChips(weekday = weekday, onSelect = { weekday = it })
+                FieldLabel("节次")
+                PeriodRangePicker(
+                    startPeriod = startPeriod,
+                    endPeriod = endPeriod,
+                    onStartChange = { startPeriod = it },
+                    onEndChange = { endPeriod = it },
+                )
+                WeeksField(weeksText = weeksText, onValueChange = { weeksText = it; error = null })
+                FormError(error)
             }
         },
         confirmButton = {
@@ -288,9 +352,9 @@ fun CourseEditDialog(
                         } else {
                             ScheduleLogic.stableColorIndex(trimmedName, COURSE_COLORS.size)
                         }
-                        onSave(
+                        onCreate(
                             Course(
-                                id = initial?.id ?: "",
+                                id = "",
                                 name = trimmedName,
                                 shortName = shortName.trim(),
                                 teacher = teacher.trim(),
@@ -300,7 +364,6 @@ fun CourseEditDialog(
                                 endPeriod = end,
                                 weeks = weeks,
                                 weekText = weeksText.trim(),
-                                source = initial?.source ?: SOURCE_MANUAL,
                                 courseCode = courseCode.trim(),
                                 classNumber = classNumber.trim(),
                                 credit = credit.trim(),
@@ -309,6 +372,236 @@ fun CourseEditDialog(
                             )
                         )
                     }
+                }
+            }) {
+                Text("添加", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// 编辑课程级信息（课程名称、简称、班级号、学分、课程代码、备注、颜色）
+// ---------------------------------------------------------------------------
+
+/** 在课程详情弹窗标题右侧点击编辑按钮后打开：只编辑课程级信息，作用于全部同名课程。 */
+@Composable
+fun CourseInfoEditDialog(
+    initial: Course,
+    onDismiss: () -> Unit,
+    onSave: (Course) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var shortName by rememberSaveable { mutableStateOf(initial.shortName) }
+    var classNumber by rememberSaveable { mutableStateOf(initial.classNumber) }
+    var credit by rememberSaveable { mutableStateOf(initial.credit) }
+    var courseCode by rememberSaveable { mutableStateOf(initial.courseCode) }
+    var note by rememberSaveable { mutableStateOf(initial.note) }
+    var colorIndex by rememberSaveable { mutableIntStateOf(initial.colorIndex) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("编辑课程信息", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; error = null },
+                    label = { Text("课程名称 *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = shortName,
+                    onValueChange = { shortName = it },
+                    label = { Text("简称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = classNumber,
+                        onValueChange = { classNumber = it },
+                        label = { Text("班级号") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = credit,
+                        onValueChange = { credit = it },
+                        label = { Text("学分") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    value = courseCode,
+                    onValueChange = { courseCode = it },
+                    label = { Text("课程代码") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("备注") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ColorPicker(colorIndex = colorIndex, onSelect = { colorIndex = it })
+                FormError(error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val trimmedName = name.trim()
+                if (trimmedName.isEmpty()) {
+                    error = "请输入课程名称"
+                } else {
+                    onSave(
+                        initial.copy(
+                            name = trimmedName,
+                            shortName = shortName.trim(),
+                            classNumber = classNumber.trim(),
+                            credit = credit.trim(),
+                            courseCode = courseCode.trim(),
+                            note = note.trim(),
+                            colorIndex = if (colorIndex >= 0) colorIndex else initial.colorIndex,
+                        )
+                    )
+                }
+            }) {
+                Text("保存", fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// 添加 / 编辑单条上课安排（只包含教师、地点、星期、节次、周次）
+// ---------------------------------------------------------------------------
+
+/**
+ * 编辑或添加一条上课安排。课程级信息（名称、简称、班级号、学分、课程代码、备注、颜色）不在此处编辑。
+ * - [initial] 不为空：编辑已有安排
+ * - [initial] 为空：为同名课程 [group] 添加一条新的安排（教师、地点默认沿用该课程已有安排）
+ */
+@Composable
+fun CourseEntryDialog(
+    initial: Course?,
+    group: Course,
+    onDismiss: () -> Unit,
+    onSave: (Course) -> Unit,
+) {
+    var teacher by rememberSaveable { mutableStateOf(initial?.teacher ?: group.teacher) }
+    var location by rememberSaveable { mutableStateOf(initial?.location ?: group.location) }
+    var weekday by rememberSaveable { mutableIntStateOf(initial?.weekday?.coerceIn(1, 7) ?: 1) }
+    var startPeriod by rememberSaveable { mutableIntStateOf(initial?.startPeriod?.coerceIn(1, PeriodTimes.COUNT) ?: 1) }
+    var endPeriod by rememberSaveable { mutableIntStateOf(initial?.endPeriod?.coerceIn(1, PeriodTimes.COUNT) ?: 2) }
+    var weeksText by rememberSaveable {
+        mutableStateOf(initial?.let { it.weekText.trim().ifEmpty { WeekSpec.compact(it.weeks) } } ?: "1-16")
+    }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(
+                    text = if (initial == null) "添加安排" else "编辑安排",
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = teacher,
+                        onValueChange = { teacher = it },
+                        label = { Text("教师") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it },
+                        label = { Text("地点") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                FieldLabel("星期")
+                WeekdayChips(weekday = weekday, onSelect = { weekday = it })
+                FieldLabel("节次")
+                PeriodRangePicker(
+                    startPeriod = startPeriod,
+                    endPeriod = endPeriod,
+                    onStartChange = { startPeriod = it },
+                    onEndChange = { endPeriod = it },
+                )
+                WeeksField(weeksText = weeksText, onValueChange = { weeksText = it; error = null })
+                FormError(error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val weeks = WeekSpec.parse(weeksText)
+                if (weeks.isEmpty()) {
+                    error = "周次格式不正确"
+                } else {
+                    val start = minOf(startPeriod, endPeriod).coerceIn(1, PeriodTimes.COUNT)
+                    val end = maxOf(startPeriod, endPeriod).coerceIn(1, PeriodTimes.COUNT)
+                    val entry = if (initial != null) {
+                        initial.copy(
+                            teacher = teacher.trim(),
+                            location = location.trim(),
+                            weekday = weekday,
+                            startPeriod = start,
+                            endPeriod = end,
+                            weeks = weeks,
+                            weekText = weeksText.trim(),
+                        )
+                    } else {
+                        Course(
+                            id = "",
+                            name = group.name,
+                            shortName = group.shortName,
+                            teacher = teacher.trim(),
+                            location = location.trim(),
+                            weekday = weekday,
+                            startPeriod = start,
+                            endPeriod = end,
+                            weeks = weeks,
+                            weekText = weeksText.trim(),
+                            courseCode = group.courseCode,
+                            classNumber = group.classNumber,
+                            credit = group.credit,
+                            note = group.note,
+                            colorIndex = group.colorIndex,
+                        )
+                    }
+                    onSave(entry)
                 }
             }) {
                 Text(if (initial == null) "添加" else "保存", fontWeight = FontWeight.SemiBold)
@@ -320,43 +613,14 @@ fun CourseEditDialog(
     )
 }
 
-@Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun PeriodDropdown(label: String, selected: Int, options: List<Int>, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            onClick = { expanded = true },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-            Text("$label ${selected}节", fontSize = 13.sp)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { period ->
-                DropdownMenuItem(
-                    text = { Text("第${period}节  ${PeriodTimes.startLabel(period)}-${PeriodTimes.endLabel(period)}") },
-                    onClick = {
-                        onSelect(period)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
+// ---------------------------------------------------------------------------
+// 课程详情弹窗（标题右侧编辑按钮；无「关闭」按钮）
+// ---------------------------------------------------------------------------
 
 /**
- * 同名课程详情 / 编辑弹窗：展示课程级信息（简称、课程代码、班级号、学分、备注）与全部上课安排，
- * 每条安排可单独编辑或删除，也可继续添加新的上课安排。
+ * 同名课程详情弹窗：展示课程级信息（简称、课程代码、班级号、学分、备注）与全部上课安排。
+ * 标题右侧的铅笔按钮编辑课程级信息；每条安排右侧的铅笔按钮只编辑该安排的时间地点；
+ * 每条安排可单独删除，也可继续添加新的安排；底部可删除整门课程（无「关闭」按钮，点外部或返回即可关闭）。
  */
 @Composable
 fun CourseGroupDialog(
@@ -364,6 +628,7 @@ fun CourseGroupDialog(
     courses: List<Course>,
     weekRange: Pair<Int, Int>?,
     onDismiss: () -> Unit,
+    onEditInfo: () -> Unit,
     onEditEntry: (Course) -> Unit,
     onAddEntry: (Course) -> Unit,
     onDeleteEntry: (Course) -> Unit,
@@ -384,12 +649,24 @@ fun CourseGroupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = groupName,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                lineHeight = 23.sp,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = groupName,
+                    modifier = Modifier.weight(1f),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    lineHeight = 23.sp,
+                )
+                CompactIconButton(
+                    icon = Icons.Default.Edit,
+                    description = "编辑课程信息",
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = onEditInfo,
+                )
+            }
         },
         text = {
             Column(
@@ -465,10 +742,10 @@ fun CourseGroupDialog(
                                     )
                                 }
                             }
-                            CompactIconButton(Icons.Default.Edit, "编辑", MaterialTheme.colorScheme.onSurfaceVariant) {
+                            CompactIconButton(Icons.Default.Edit, "编辑安排", MaterialTheme.colorScheme.onSurfaceVariant) {
                                 onEditEntry(entry)
                             }
-                            CompactIconButton(Icons.Default.Delete, "删除", MaterialTheme.colorScheme.error.copy(alpha = 0.85f)) {
+                            CompactIconButton(Icons.Default.Delete, "删除安排", MaterialTheme.colorScheme.error.copy(alpha = 0.85f)) {
                                 onDeleteEntry(entry)
                             }
                         }
@@ -476,9 +753,8 @@ fun CourseGroupDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
-        },
+        // 不提供「关闭」按钮：点击弹窗外部或系统返回即可关闭
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDeleteGroup) {
                 Text("删除课程", color = MaterialTheme.colorScheme.error)
@@ -487,20 +763,9 @@ fun CourseGroupDialog(
     )
 }
 
-@Composable
-private fun CompactIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
-    }
-}
+// ---------------------------------------------------------------------------
+// 第一周日期选择弹窗（自绘日历，固定中文星期表头）
+// ---------------------------------------------------------------------------
 
 /**
  * 自绘的第一周日期选择弹窗：星期表头固定为「一 二 三 四 五 六 日」，

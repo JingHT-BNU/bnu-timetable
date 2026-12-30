@@ -69,7 +69,6 @@ fun SettingsScreen(
     syncState: SyncState,
     onSaveSemester: (SemesterConfig) -> Unit,
     onSync: (username: String, password: String) -> Unit,
-    onClearSynced: () -> Unit,
     onAddToHome: () -> Unit,
 ) {
     Column(
@@ -80,7 +79,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SemesterCard(saved = data.semester, onSave = onSaveSemester)
-        JwSyncCard(data = data, syncState = syncState, onSync = onSync, onClearSynced = onClearSynced)
+        JwSyncCard(data = data, syncState = syncState, onSync = onSync)
         WidgetCard(onAddToHome = onAddToHome)
     }
 }
@@ -258,7 +257,6 @@ private fun JwSyncCard(
     data: AppData,
     syncState: SyncState,
     onSync: (String, String) -> Unit,
-    onClearSynced: () -> Unit,
 ) {
     var username by rememberSaveable(data.username) { mutableStateOf(data.username) }
     var password by remember { mutableStateOf("") }
@@ -349,16 +347,6 @@ private fun JwSyncCard(
                 )
             }
             else -> Unit
-        }
-        if (data.hasSyncedCourses) {
-            TextButton(
-                onClick = onClearSynced,
-                enabled = !loading,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                modifier = Modifier.height(30.dp),
-            ) {
-                Text("清除教务课程", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-            }
         }
     }
 }

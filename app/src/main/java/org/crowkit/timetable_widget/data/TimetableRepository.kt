@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 /**
  * 课表数据仓库：SharedPreferences 持久化 + StateFlow 通知界面。
+ * 课程不区分来源（教务导入与手动添加在存储结构和界面中完全一致）。
  * 每次数据变更后都会触发桌面小组件刷新与下一次边界刷新闹钟的重新调度。
  */
 class TimetableRepository private constructor(context: Context) {
@@ -40,44 +41,47 @@ class TimetableRepository private constructor(context: Context) {
     fun saveSemester(config: SemesterConfig) = mutate { it.copy(semester = config) }
 
     /**
-     * 用教务系统导入的课程替换之前的教务课程，保留手动添加的课程。
-     * 相同全名课程必须使用相同简称与颜色：同名时优先沿用手动课程/已有课程的简称与颜色。
+     * 用教务系统最新获取的课程替换当前全部课程（不区分来源，不存在"只替换教务课程"的概念）。
+     * 同名课程已有的用户设置会保留：简称、颜色、备注，以及教务未提供的课程代码/班级号/学分。
      */
-    fun replaceSyncedCourses(
+    fun replaceWithSyncedCourses(
         synced: List<Course>,
         username: String,
         cookie: String,
         termLabel: String,
         fetchedAt: Long = System.currentTimeMillis(),
     ) = mutate { current ->
-        val merged = current.courses.filterNot { it.isSynced } + synced
-        val normalized = merged.groupBy { it.name }.values.flatMap { group ->
-            if (group.size <= 1) {
-                group
+        val existingByName = current.courses.groupBy { it.name }
+        val merged = synced.map { course ->
+            val group = existingByName[course.name].orEmpty()
+            val reference = group.firstOrNull { it.shortName.isNotBlank() } ?: group.firstOrNull()
+            if (reference == null) {
+                course
             } else {
-                val reference = group.firstOrNull { !it.isSynced && it.shortName.isNotBlank() }
-                    ?: group.firstOrNull { !it.isSynced }
-                    ?: group.firstOrNull { it.shortName.isNotBlank() }
-                    ?: group.first()
-                group.map { course ->
-                    course.copy(shortName = reference.shortName, colorIndex = reference.colorIndex)
-                }
+                course.copy(
+                    shortName = reference.shortName,
+                    colorIndex = reference.colorIndex,
+                    courseCode = course.courseCode.ifBlank { reference.courseCode },
+                    classNumber = course.classNumber.ifBlank { reference.classNumber },
+                    credit = course.credit.ifBlank { reference.credit },
+                    note = reference.note,
+                )
             }
         }
         current.copy(
-            courses = normalized,
+            courses = merged,
             username = username.ifBlank { current.username },
             cookie = cookie,
             lastSyncAt = fetchedAt,
             lastSyncTermLabel = termLabel,
-            lastSyncCount = synced.size,
+            lastSyncCount = merged.size,
         )
     }
 
     /**
-     * 添加一条上课安排。若已存在同名课程：
-     * - 简称统一使用本次填写的简称（相同全名课程必须有相同简称）、颜色统一为本次颜色
-     * - 课程代码、班级号、学分、备注取本次非空值，否则沿用已有值（避免添加同名课程时清空已有信息）
+     * 添加一条上课安排（新课程或给已有同名课程添加安排）。
+     * 同名课程的简称、颜色统一使用本次填写值；课程代码、班级号、学分、备注取本次非空值，
+     * 否则沿用已有值，避免添加同名课程时清空已有课程信息。
      */
     fun addCourse(course: Course) = mutate { current ->
         val sameName = current.courses.filter { it.name == course.name }
@@ -110,15 +114,13 @@ class TimetableRepository private constructor(context: Context) {
     }
 
     /**
-     * 编辑一条上课安排。课程级信息（名称、简称、课程代码、班级号、学分、备注、颜色）会同步到
-     * 原名称与目标名称下的全部同名课程（重命名时整个同名课程组一起改名），保证同名课程信息一致；
-     * 安排级信息（教师、地点、星期、节次、周次）只修改当前这一条。
+     * 编辑同名课程的课程级信息（课程名称、简称、班级号、学分、课程代码、备注、颜色）。
+     * 会同步到原名称与目标名称下的全部同名课程（重命名时整个同名课程组一起改名）。
      */
-    fun updateCourse(original: Course, updated: Course) = mutate { current ->
+    fun updateCourseInfo(originalName: String, updated: Course) = mutate { current ->
         val next = current.courses.map { existing ->
-            when {
-                existing.id == original.id -> updated.copy(id = original.id, source = original.source)
-                existing.name == original.name || existing.name == updated.name -> existing.copy(
+            if (existing.name == originalName || existing.name == updated.name) {
+                existing.copy(
                     name = updated.name,
                     shortName = updated.shortName,
                     courseCode = updated.courseCode,
@@ -127,7 +129,28 @@ class TimetableRepository private constructor(context: Context) {
                     note = updated.note,
                     colorIndex = updated.colorIndex,
                 )
-                else -> existing
+            } else {
+                existing
+            }
+        }
+        current.copy(courses = next)
+    }
+
+    /** 编辑某一条上课安排（只修改教师、地点、星期、节次、周次，不影响课程级信息与其他安排）。 */
+    fun updateCourseEntry(original: Course, updated: Course) = mutate { current ->
+        val next = current.courses.map { existing ->
+            if (existing.id == original.id) {
+                existing.copy(
+                    teacher = updated.teacher,
+                    location = updated.location,
+                    weekday = updated.weekday,
+                    startPeriod = updated.startPeriod,
+                    endPeriod = updated.endPeriod,
+                    weeks = updated.weeks,
+                    weekText = updated.weekText,
+                )
+            } else {
+                existing
             }
         }
         current.copy(courses = next)
@@ -141,10 +164,6 @@ class TimetableRepository private constructor(context: Context) {
     /** 删除同名课程的全部上课安排。 */
     fun deleteCourseGroup(name: String) = mutate { current ->
         current.copy(courses = current.courses.filterNot { course -> course.name == name })
-    }
-
-    fun clearSyncedCourses() = mutate {
-        it.copy(courses = it.courses.filterNot { course -> course.isSynced }, lastSyncCount = 0)
     }
 
     fun clearSession() = mutate { it.copy(cookie = "") }

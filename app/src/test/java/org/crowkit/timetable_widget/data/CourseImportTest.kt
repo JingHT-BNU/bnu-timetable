@@ -42,7 +42,8 @@ class CourseImportTest {
         assertEquals("01", course.classNumber)
         assertEquals("", course.shortName)
         assertEquals("", course.note)
-        assertTrue(course.isSynced)
+        // 存储结构不区分来源：toJson 中不再包含 source 字段
+        assertTrue(!course.toJson().has("source"))
     }
 
     @Test

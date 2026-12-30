@@ -4,9 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-const val SOURCE_JW = "jw"
-const val SOURCE_MANUAL = "manual"
-
 /** 学年学期与第一周周一日期。 */
 data class SemesterConfig(
     /** 学年起始年份，例如 "2026" 表示 2026-2027 学年。 */
@@ -66,7 +63,6 @@ data class Course(
     val weeks: List<Int>,
     /** 原始周次写法，如 "1-16双周"。 */
     val weekText: String = "",
-    val source: String = SOURCE_MANUAL,
     val courseCode: String = "",
     /** 班级号（仅保存班级号，如 "03"，不保存 "课程代码-班级号"）。 */
     val classNumber: String = "",
@@ -74,8 +70,6 @@ data class Course(
     val note: String = "",
     val colorIndex: Int = 0,
 ) {
-    val isSynced: Boolean get() = source == SOURCE_JW
-
     /** 课表与桌面小组件中展示的名称：有简称时显示简称。 */
     val displayName: String get() = shortName.ifBlank { name }
 
@@ -93,7 +87,6 @@ data class Course(
             .put("endPeriod", endPeriod)
             .put("weeks", weekArray)
             .put("weekText", weekText)
-            .put("source", source)
             .put("courseCode", courseCode)
             .put("classNumber", classNumber)
             .put("credit", credit)
@@ -132,7 +125,7 @@ data class Course(
                 endPeriod = maxOf(start, end),
                 weeks = weeks.distinct().sorted(),
                 weekText = json.optString("weekText"),
-                source = json.optString("source").ifEmpty { SOURCE_MANUAL },
+                // 旧版本数据中的 source 字段（教务/手动）会被忽略：存储结构不再区分课程来源
                 courseCode = json.optString("courseCode"),
                 classNumber = classNumber,
                 credit = json.optString("credit"),
@@ -153,8 +146,6 @@ data class AppData(
     val lastSyncTermLabel: String = "",
     val lastSyncCount: Int = 0,
 ) {
-    val hasSyncedCourses: Boolean get() = courses.any { it.isSynced }
-
     fun toJson(): JSONObject {
         val courseArray = JSONArray()
         courses.forEach { courseArray.put(it.toJson()) }

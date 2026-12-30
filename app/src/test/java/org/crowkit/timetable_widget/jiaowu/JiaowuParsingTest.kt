@@ -1,6 +1,5 @@
 package org.crowkit.timetable_widget.jiaowu
 
-import org.crowkit.timetable_widget.data.SOURCE_JW
 import org.crowkit.timetable_widget.data.toAppCourses
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -100,7 +99,6 @@ class JiaowuParsingTest {
         assertEquals(listOf("电106", "十110"), courses.map { it.location })
         assertEquals(listOf(1, 3), courses.map { it.weekday })
         assertEquals("4", courses[0].credit)
-        assertTrue(courses.all { it.source == SOURCE_JW })
         assertEquals(courses[0].colorIndex, courses[1].colorIndex)
         assertTrue(courses[0].id != courses[1].id)
     }

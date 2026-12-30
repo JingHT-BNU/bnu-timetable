@@ -145,35 +145,24 @@ private fun CourseGroupCard(group: CourseGroupDisplay, onClick: () -> Unit, onDe
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f).padding(vertical = 2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = group.name,
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (group.shortName.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                        ) {
-                            Text(
-                                text = group.shortName,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
+                // 课程列表中不显示简称（简称仅在课表、小组件和课程详情弹窗中体现）
+                Text(
+                    text = group.name,
+                    fontSize = 16.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                group.lines.forEachIndexed { index, line ->
+                    // 相同信息行与差异信息行之间多空半行（1.5 倍行距：18sp 行高 → 首行间距 2dp + 9dp）
+                    val topPadding = when {
+                        index == 0 -> 2.dp
+                        index == 1 && group.gapAfterFirstLine -> 11.dp
+                        else -> 2.dp
                     }
-                }
-                group.lines.forEach { line ->
                     Text(
                         text = line,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = topPadding),
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

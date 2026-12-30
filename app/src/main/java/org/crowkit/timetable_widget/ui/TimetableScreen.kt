@@ -1,5 +1,12 @@
 package org.crowkit.timetable_widget.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,17 +139,34 @@ fun TimetableScreen(
                     )
                 },
         ) {
-            TimetableGrid(
-                week = week,
-                today = today,
-                currentWeek = remember(today, semester.firstWeekMonday) { ScheduleLogic.weekOf(today, semester.firstWeekMonday) },
-                semester = semester,
-                courses = data.courses,
-                dark = dark,
-                showWeekend = showWeekend,
-                onCourseClick = onCourseClick,
+            val currentWeek = remember(today, semester.firstWeekMonday) { ScheduleLogic.weekOf(today, semester.firstWeekMonday) }
+            // 切换周次动效：下一周从右侧滑入、上一周从左侧滑入，旧课表向相反方向滑出
+            AnimatedContent(
+                targetState = week,
                 modifier = Modifier.fillMaxSize(),
-            )
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val spec = tween<androidx.compose.ui.unit.IntOffset>(durationMillis = 300)
+                    val fadeSpec = tween<Float>(durationMillis = 300)
+                    (slideInHorizontally(animationSpec = spec) { fullWidth -> if (forward) fullWidth else -fullWidth } + fadeIn(fadeSpec))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = spec) { fullWidth -> if (forward) -fullWidth else fullWidth } + fadeOut(fadeSpec)
+                        )
+                },
+                label = "week-switch",
+            ) { displayedWeek ->
+                TimetableGrid(
+                    week = displayedWeek,
+                    today = today,
+                    currentWeek = currentWeek,
+                    semester = semester,
+                    courses = data.courses,
+                    dark = dark,
+                    showWeekend = showWeekend,
+                    onCourseClick = onCourseClick,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 

@@ -6,8 +6,10 @@ data class CourseGroupDisplay(
     val shortName: String,
     /** 去重后的上课安排（星期、节次、地点、教师、周次完全相同的只保留一条）。 */
     val entries: List<Course>,
-    /** 标题行之后的展示行，例如 ["3-4节 电106 晁伟", "周一/周三"]。 */
+    /** 标题行之后的展示行，例如 ["周一/三 3-4节 电106 晁伟"] 或 ["十111 张聪", "周二 1-2节", "周五 3-4节"]。 */
     val lines: List<String>,
+    /** 相同信息行与差异信息行之间是否留 1.5 倍行距（多空半行）。 */
+    val gapAfterFirstLine: Boolean,
     val colorIndex: Int,
     val sortWeekday: Int,
     val sortStartPeriod: Int,
@@ -93,12 +95,14 @@ fun buildCourseGroups(courses: List<Course>): List<CourseGroupDisplay> {
         .map { (name, list) ->
             val entries = uniqueSortedEntries(list)
             val first = entries.first()
+            val built = buildGroupLines(entries, bounds)
             CourseGroupDisplay(
                 name = name,
                 shortName = list.firstOrNull { it.shortName.isNotBlank() }?.shortName.orEmpty(),
                 entries = entries,
-                lines = buildGroupLines(entries, bounds),
-                colorIndex = list.firstOrNull { !it.isSynced }?.colorIndex ?: first.colorIndex,
+                lines = built.lines,
+                gapAfterFirstLine = built.gapAfterFirstLine,
+                colorIndex = first.colorIndex,
                 sortWeekday = first.weekday,
                 sortStartPeriod = first.startPeriod,
                 sortEndPeriod = first.endPeriod,
@@ -110,26 +114,43 @@ fun buildCourseGroups(courses: List<Course>): List<CourseGroupDisplay> {
 private fun entryIdentity(course: Course): List<Any> =
     listOf(course.weeks, course.weekday, course.startPeriod, course.endPeriod, course.location, course.teacher)
 
+internal data class GroupLinesResult(
+    val lines: List<String>,
+    val gapAfterFirstLine: Boolean,
+)
+
+/** 星期差异的紧凑写法：周一/三（第一个带「周」，其余只写字符）。 */
+private fun weekdaySlash(entries: List<Course>): String {
+    val days = entries.map { it.weekday }.distinct().sorted()
+    return days.mapIndexed { index, day ->
+        if (index == 0) ScheduleLogic.weekdayName(day) else ScheduleLogic.weekdayCharacter(day)
+    }.joinToString("/")
+}
+
 /**
  * 生成课程卡片标题行以下的展示行：
  * - 只有一条安排：一行展示全部信息（周次排第一，全周不显示）
- * - 只有一种信息不同：第二行展示相同信息，第三行用 "/" 展示所有不同取值（如 周一/周三）
- * - 两种及以上信息不同：先展示共同的地点/教师（以及共同的非全周周次），再逐条分行展示
+ * - 只有一种信息不同：所有信息合并为一行，差异项放在最前（周次非全周时仍在最前），
+ *   例如 "周一/三 3-4节 电106 晁伟"、"1-8周/9-16周 周一 3-4节 电106 晁伟"
+ * - 两种及以上信息不同：先展示共同的地点/教师（以及共同的非全周周次），空半行后再逐条分行展示
  *   各自不同的信息，周次排第一（如 "双周 周四 1-2节"）
  */
-internal fun buildGroupLines(entries: List<Course>, bounds: Pair<Int, Int>?): List<String> {
-    if (entries.isEmpty()) return emptyList()
+internal fun buildGroupLines(entries: List<Course>, bounds: Pair<Int, Int>?): GroupLinesResult {
+    if (entries.isEmpty()) return GroupLinesResult(emptyList(), false)
     if (entries.size == 1) {
         val c = entries[0]
-        return listOf(
-            buildList {
-                val week = weekDisplayOrEmpty(c, bounds)
-                if (week.isNotEmpty()) add(week)
-                add(ScheduleLogic.weekdayName(c.weekday))
-                add(periodsText(c.startPeriod, c.endPeriod))
-                if (c.location.isNotBlank()) add(c.location)
-                if (c.teacher.isNotBlank()) add(c.teacher)
-            }.joinToString(" ")
+        return GroupLinesResult(
+            lines = listOf(
+                buildList {
+                    val week = weekDisplayOrEmpty(c, bounds)
+                    if (week.isNotEmpty()) add(week)
+                    add(ScheduleLogic.weekdayName(c.weekday))
+                    add(periodsText(c.startPeriod, c.endPeriod))
+                    if (c.location.isNotBlank()) add(c.location)
+                    if (c.teacher.isNotBlank()) add(c.teacher)
+                }.joinToString(" ")
+            ),
+            gapAfterFirstLine = false,
         )
     }
 
@@ -142,18 +163,8 @@ internal fun buildGroupLines(entries: List<Course>, bounds: Pair<Int, Int>?): Li
     val first = entries[0]
 
     if (differingCount == 1) {
-        val commonLine = buildList {
-            if (!weeksDiffer) {
-                val week = weekDisplayOrEmpty(first, bounds)
-                if (week.isNotEmpty()) add(week)
-            }
-            if (!weekdayDiffer) add(ScheduleLogic.weekdayName(first.weekday))
-            if (!periodsDiffer) add(periodsText(first.startPeriod, first.endPeriod))
-            if (!locationDiffer && first.location.isNotBlank()) add(first.location)
-            if (!teacherDiffer && first.teacher.isNotBlank()) add(first.teacher)
-        }.joinToString(" ")
-        val slashLine = when {
-            weekdayDiffer -> entries.map { ScheduleLogic.weekdayName(it.weekday) }.distinct().joinToString("/")
+        val slashValue = when {
+            weekdayDiffer -> weekdaySlash(entries)
             weeksDiffer -> entries.map { course ->
                 weekDisplayOrEmpty(course, bounds).ifEmpty {
                     bounds?.let { "${it.first}-${it.second}周" } ?: WeekSpec.compact(course.weeks)
@@ -164,10 +175,22 @@ internal fun buildGroupLines(entries: List<Course>, bounds: Pair<Int, Int>?): Li
             teacherDiffer -> entries.map { it.teacher.ifBlank { "未填写" } }.distinct().joinToString("/")
             else -> ""
         }
-        return listOf(commonLine, slashLine).filter { it.isNotBlank() }
+        val line = buildList {
+            // 周次排第一
+            if (!weeksDiffer) {
+                val week = weekDisplayOrEmpty(first, bounds)
+                if (week.isNotEmpty()) add(week)
+            }
+            if (slashValue.isNotBlank()) add(slashValue)
+            if (!weekdayDiffer) add(ScheduleLogic.weekdayName(first.weekday))
+            if (!periodsDiffer) add(periodsText(first.startPeriod, first.endPeriod))
+            if (!locationDiffer && first.location.isNotBlank()) add(first.location)
+            if (!teacherDiffer && first.teacher.isNotBlank()) add(first.teacher)
+        }.joinToString(" ")
+        return GroupLinesResult(listOf(line), false)
     }
 
-    // 两种及以上信息不同：共同信息一行（周次、地点、教师中相同的部分），其余逐条分行
+    // 两种及以上信息不同：共同信息一行（周次、地点、教师中相同的部分），空半行后逐条分行
     val commonLine = buildList {
         if (!weeksDiffer) {
             val week = weekDisplayOrEmpty(first, bounds)
@@ -188,5 +211,9 @@ internal fun buildGroupLines(entries: List<Course>, bounds: Pair<Int, Int>?): Li
             if (teacherDiffer && course.teacher.isNotBlank()) add(course.teacher)
         }.joinToString(" ")
     }
-    return listOf(commonLine).filter { it.isNotBlank() } + variantLines
+    val commonLinePresent = commonLine.isNotBlank()
+    return GroupLinesResult(
+        lines = (if (commonLinePresent) listOf(commonLine) else emptyList()) + variantLines,
+        gapAfterFirstLine = commonLinePresent && variantLines.isNotEmpty(),
+    )
 }

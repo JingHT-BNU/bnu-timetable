@@ -30,10 +30,6 @@ class TimetableController private constructor(context: Context) {
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    fun resetSyncState() {
-        if (_syncState.value !is SyncState.Loading) _syncState.value = SyncState.Idle
-    }
-
     /** 使用用户名密码登录教务系统并导入当前设置学期的已选课程。密码仅在本次请求中使用，不会保存。 */
     fun sync(username: String, password: String) {
         if (_syncState.value is SyncState.Loading) return
@@ -75,7 +71,7 @@ class TimetableController private constructor(context: Context) {
             if (courses.isEmpty()) {
                 return SyncState.Error("上课时间格式无法解析")
             }
-            repo.replaceSyncedCourses(
+            repo.replaceWithSyncedCourses(
                 synced = courses,
                 username = username,
                 cookie = client.cookieHeader(),

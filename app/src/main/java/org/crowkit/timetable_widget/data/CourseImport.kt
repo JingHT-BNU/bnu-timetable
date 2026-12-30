@@ -6,6 +6,7 @@ import org.crowkit.timetable_widget.jiaowu.JiaowuSelectedCourse
 /**
  * 把教务 SDK 返回的已选课程（一条记录可能包含多条上课安排）转换成应用内的 [Course] 列表。
  * 同一门课在周课表和小组件中使用相同的颜色；班级只保存班级号（如 "03"），不保存 "课程代码-班级号"。
+ * 课程不区分来源，导入的课程与手动添加的课程在数据结构上完全一致。
  */
 fun JiaowuSelectedCourse.toAppCourses(): List<Course> {
     val displayName = courseName.trim().ifEmpty { courseCode }
@@ -23,7 +24,6 @@ fun JiaowuSelectedCourse.toAppCourses(): List<Course> {
             endPeriod = schedule.endPeriod,
             weeks = schedule.weeks,
             weekText = weekText,
-            source = SOURCE_JW,
             courseCode = courseCode,
             classNumber = classNumber,
             credit = formatCredit(credits),
