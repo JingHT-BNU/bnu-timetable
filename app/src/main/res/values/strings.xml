@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">北师大课程表</string>
+    <string name="widget_label">北师大课程表</string>
+    <string name="widget_description">展示今天当前时间之后尚未结束的课程；每天 21:00 后展示明天全天的课程。</string>
+</resources>

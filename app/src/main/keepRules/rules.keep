@@ -1,0 +1,14 @@
+# Add project specific R8 rules here.
+# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+#
+# For more details, see
+#   https://d.android.com/r/tools/r8/keep-rules
+
+# Glance 通过反射实例化 ActionCallback（如小组件上的“刷新”按钮），必须保留其无参构造函数。
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { public <init>(); }
+
+# Glance / WorkManager 在 release 构建中被反射实例化的组件
+-keep class org.crowkit.timetable_widget.widget.TimetableWidgetReceiver { *; }
+-keep class org.crowkit.timetable_widget.widget.WidgetAlarmReceiver { *; }
+-keep class org.crowkit.timetable_widget.widget.WidgetMaintenanceReceiver { *; }
+-keep class org.crowkit.timetable_widget.widget.WidgetRefreshWorker { <init>(...); }

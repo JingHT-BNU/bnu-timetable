@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <!-- 背景卡片 -->
+    <path
+        android:fillColor="#F7FAFF"
+        android:pathData="M20,0 H300 A20,20 0 0 1 320,20 V140 A20,20 0 0 1 300,160 H20 A20,20 0 0 1 0,140 V20 A20,20 0 0 1 20,0 Z" />
+    <!-- 标题与副标题 -->
+    <path
+        android:fillColor="#005BAC"
+        android:pathData="M22,14 H132 A6,6 0 0 1 138,20 A6,6 0 0 1 132,26 H22 A6,6 0 0 1 16,20 A6,6 0 0 1 22,14 Z" />
+    <path
+        android:fillColor="#9FB0C6"
+        android:pathData="M19,33 H112 A3,3 0 0 1 115,36 A3,3 0 0 1 112,39 H19 A3,3 0 0 1 16,36 A3,3 0 0 1 19,33 Z" />
+    <!-- 刷新按钮 -->
+    <path
+        android:fillColor="#E3EEFC"
+        android:pathData="M276,15 H298 A9,9 0 0 1 307,24 A9,9 0 0 1 298,33 H276 A9,9 0 0 1 267,24 A9,9 0 0 1 276,15 Z" />
+    <path
+        android:fillColor="#005BAC"
+        android:pathData="M278,22 H296 A2,2 0 0 1 298,24 A2,2 0 0 1 296,26 H278 A2,2 0 0 1 276,24 A2,2 0 0 1 278,22 Z" />
+    <!-- 课程 1 -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M18,54 H20 A2,2 0 0 1 22,56 V74 A2,2 0 0 1 20,76 H18 A2,2 0 0 1 16,74 V56 A2,2 0 0 1 18,54 Z" />
+    <path
+        android:fillColor="#16202E"
+        android:pathData="M31,54 H150 A4,4 0 0 1 154,58 A4,4 0 0 1 150,62 H31 A4,4 0 0 1 27,58 A4,4 0 0 1 31,54 Z" />
+    <path
+        android:fillColor="#9FB0C6"
+        android:pathData="M31,68 H128 A3,3 0 0 1 131,71 A3,3 0 0 1 128,74 H31 A3,3 0 0 1 28,71 A3,3 0 0 1 31,68 Z" />
+    <path
+        android:fillColor="#005BAC"
+        android:pathData="M262,55 H296 A3,3 0 0 1 299,58 A3,3 0 0 1 296,61 H262 A3,3 0 0 1 259,58 A3,3 0 0 1 262,55 Z" />
+    <path
+        android:fillColor="#C3CEDD"
+        android:pathData="M270,68 H296 A2,2 0 0 1 298,70 A2,2 0 0 1 296,72 H270 A2,2 0 0 1 268,70 A2,2 0 0 1 270,68 Z" />
+    <!-- 课程 2 -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M18,90 H20 A2,2 0 0 1 22,92 V110 A2,2 0 0 1 20,112 H18 A2,2 0 0 1 16,110 V92 A2,2 0 0 1 18,90 Z" />
+    <path
+        android:fillColor="#16202E"
+        android:pathData="M31,90 H134 A4,4 0 0 1 138,94 A4,4 0 0 1 134,98 H31 A4,4 0 0 1 27,94 A4,4 0 0 1 31,90 Z" />
+    <path
+        android:fillColor="#9FB0C6"
+        android:pathData="M31,104 H142 A3,3 0 0 1 145,107 A3,3 0 0 1 142,110 H31 A3,3 0 0 1 28,107 A3,3 0 0 1 31,104 Z" />
+    <path
+        android:fillColor="#005BAC"
+        android:pathData="M262,91 H296 A3,3 0 0 1 299,94 A3,3 0 0 1 296,97 H262 A3,3 0 0 1 259,94 A3,3 0 0 1 262,91 Z" />
+    <path
+        android:fillColor="#C3CEDD"
+        android:pathData="M270,104 H296 A2,2 0 0 1 298,106 A2,2 0 0 1 296,108 H270 A2,2 0 0 1 268,106 A2,2 0 0 1 270,104 Z" />
+    <!-- 课程 3 -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M18,126 H20 A2,2 0 0 1 22,128 V146 A2,2 0 0 1 20,148 H18 A2,2 0 0 1 16,146 V128 A2,2 0 0 1 18,126 Z" />
+    <path
+        android:fillColor="#16202E"
+        android:pathData="M31,126 H158 A4,4 0 0 1 162,130 A4,4 0 0 1 158,134 H31 A4,4 0 0 1 27,130 A4,4 0 0 1 31,126 Z" />
+    <path
+        android:fillColor="#9FB0C6"
+        android:pathData="M31,140 H118 A3,3 0 0 1 121,143 A3,3 0 0 1 118,146 H31 A3,3 0 0 1 28,143 A3,3 0 0 1 31,140 Z" />
+    <path
+        android:fillColor="#005BAC"
+        android:pathData="M262,127 H296 A3,3 0 0 1 299,130 A3,3 0 0 1 296,133 H262 A3,3 0 0 1 259,130 A3,3 0 0 1 262,127 Z" />
+    <path
+        android:fillColor="#C3CEDD"
+        android:pathData="M270,140 H296 A2,2 0 0 1 298,142 A2,2 0 0 1 296,144 H270 A2,2 0 0 1 268,142 A2,2 0 0 1 270,140 Z" />
+</vector>
