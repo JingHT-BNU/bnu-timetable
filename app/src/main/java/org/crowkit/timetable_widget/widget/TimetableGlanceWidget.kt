@@ -50,7 +50,7 @@ import org.crowkit.timetable_widget.data.courseColorAt
 import java.time.LocalDateTime
 
 /**
- * 北师大课程表桌面小组件（Jetpack Glance）。
+ * BNU课表桌面小组件（Jetpack Glance）。
  *
  * 展示规则由 [ScheduleLogic.widgetPlan] 决定：
  * - 每天 21:00 前：今天当前时间之后尚未结束的课程（正在上的课标记“上课中”）
@@ -86,7 +86,7 @@ class TimetableGlanceWidget : GlanceAppWidget() {
         throwable: Throwable,
     ) {
         val fallback = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply {
-            setTextViewText(android.R.id.text1, "课表小组件暂时无法显示，请打开「北师大课程表」应用重试")
+            setTextViewText(android.R.id.text1, "课表小组件暂时无法显示，请打开「BNU课表」应用重试")
         }
         AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, fallback)
     }
@@ -178,7 +178,7 @@ private fun WidgetHeader(plan: WidgetPlan, compact: Boolean) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             if (!plan.configured) {
                 Text(
-                    text = "北师大课程表",
+                    text = "BNU课表",
                     style = TextStyle(fontSize = if (compact) 14.sp else 15.sp, fontWeight = FontWeight.Bold, color = WidgetColors.primary),
                     maxLines = 1,
                 )

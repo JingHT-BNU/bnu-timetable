@@ -1,28 +1,54 @@
-# 北师大课程表（bnu-timetable）
+# BNU课表（bnu-timetable）
 
 北京师范大学课程表 Android 应用 + 桌面小组件。界面使用 Jetpack Compose，小组件使用 Jetpack Glance；通过仿写自 `jiaowu-sdk`（Python 版，原项目位于 `D:\PythonProjects\jiaowu-sdk`）的 Kotlin 版教务 SDK 登录学校统一身份认证并获取已选课程，**不引入任何 Python 环境**。
 
-- 应用包名：`org.crowkit.timetable_widget`
+- 应用名称：**BNU课表**（桌面图标、桌面小组件、最近任务中均显示此名称；包名保持 `org.crowkit.timetable_widget`）
 - 最低系统：Android 7.0（API 24），目标系统：Android 17（API 37）
-- 主要依赖：Compose Material 3、Glance AppWidget 1.2.0、WorkManager、OkHttp
+- 主要依赖：Compose Material 3、Glance AppWidget 1.2.0、WorkManager、OkHttp、core-splashscreen 1.0.1
+- 发布签名：使用项目发布 keystore 签名（见“签名与发布”），已签名 APK 见 GitHub Releases
 
 ## 界面截图
 
-| 周课表（窄周次条 + 无课周末自动隐藏） | 周次选择弹窗 | 课程管理（同名合并） |
+| 应用图标（SVG 设计） | 桌面图标 | 开屏加载界面 |
+| --- | --- | --- |
+| ![图标设计](docs/screenshots/app-icon-design.png) | ![桌面图标](docs/screenshots/app-icon.png) | ![开屏](docs/screenshots/splash.png) |
+
+| 周课表（窄周次条 + 无课周末自动隐藏） | 周次选择弹窗 | 课程管理（清空 / 手动添加） |
 | --- | --- | --- |
 | ![周课表](docs/screenshots/timetable.png) | ![周次选择](docs/screenshots/week-picker.png) | ![课程管理](docs/screenshots/courses.png) |
 
-| 设置（实时保存、添加到桌面） | 第一周日期选择（固定中文星期） | 一键添加到桌面 |
+| 清空确认弹窗 | 设置（实时保存、添加到桌面） | 第一周日期选择（固定中文星期） |
 | --- | --- | --- |
-| ![设置](docs/screenshots/settings.png) | ![日期选择](docs/screenshots/date-picker.png) | ![添加到桌面](docs/screenshots/pin-widget.png) |
+| ![清空确认](docs/screenshots/clear-confirm.png) | ![设置](docs/screenshots/settings.png) | ![日期选择](docs/screenshots/date-picker.png) |
 
-| 课程详情（标题右侧编辑按钮，无「关闭」按钮） | 编辑课程信息（课程标题右侧的铅笔） | 编辑上课安排（只改教师/地点/时间） |
+| 一键添加到桌面（系统弹窗） | 课程详情（标题右侧编辑按钮，无「关闭」按钮） | 编辑课程信息（课程标题右侧的铅笔） |
 | --- | --- | --- |
-| ![课程详情](docs/screenshots/course-detail.png) | ![编辑课程信息](docs/screenshots/course-info-edit.png) | ![编辑上课安排](docs/screenshots/course-entry-edit.png) |
+| ![添加到桌面](docs/screenshots/pin-widget.png) | ![课程详情](docs/screenshots/course-detail.png) | ![编辑课程信息](docs/screenshots/course-info-edit.png) |
 
-| 小组件：有课未结束 / 上课中 | 小组件：今日课程全部结束后展示明天 | 小组件：深色模式 |
+| 编辑上课安排（只改教师/地点/时间） | 小组件：有课未结束 / 上课中 | 小组件：今日课程全部结束后展示明天 |
 | --- | --- | --- |
-| ![小组件-今天](docs/screenshots/widget-today.png) | ![小组件-明天](docs/screenshots/widget-after-ended.png) | ![小组件-深色](docs/screenshots/widget-dark.png) |
+| ![编辑上课安排](docs/screenshots/course-entry-edit.png) | ![小组件-今天](docs/screenshots/widget-today.png) | ![小组件-明天](docs/screenshots/widget-after-ended.png) |
+
+| 小组件：深色模式 |
+| --- |
+| ![小组件-深色](docs/screenshots/widget-dark.png) |
+
+## 图标与开屏
+
+### SVG 图标
+
+- 图标源文件：[`design/icon.svg`](design/icon.svg)（512×512）：北师大蓝渐变圆角底 + 白色课表卡片（顶部两个活页环、蓝色渐变顶栏、3×3 课程格子），中性格与蓝 / 橙 / 绿 / 紫 / 粉的“课程块”组成一张课表。
+- [`design/generate_icons.py`](design/generate_icons.py) 用同一套几何数据生成全部图标资源：
+  - `res/drawable/ic_launcher_background.xml` / `ic_launcher_foreground.xml`：自适应图标背景与前景（108dp 矢量；前景内容位于 66dp 安全区内，支持圆形 / 圆角方形 / 水滴等桌面遮罩）；
+  - `res/mipmap-*/ic_launcher.png` 与 `ic_launcher_round.png`：Android 7.x 旧版图标（mdpi 48px ~ xxxhdpi 192px）；`mipmap-anydpi-v26` 使用上面的自适应矢量图标；
+  - `res/drawable/ic_splash_logo.xml`：开屏 Logo（圆形蓝色徽章 + 课表卡片，适配 Android 12+ 系统开屏的圆形遮罩）；
+  - `design/icon-512.png`、`design/splash-logo-preview.png`：预览图。
+- 重新生成：`python design/generate_icons.py`（依赖 Pillow 与 numpy）。
+
+### 开屏加载界面
+
+- **系统开屏**：使用 AndroidX `core-splashscreen`（`Theme.Timetablewidget.Starting`，父主题 `Theme.SplashScreen`），浅蓝背景 `#F4F8FE` + 圆形 `ic_splash_logo`，`MainActivity.onCreate` 中先调用 `installSplashScreen()`，再切到 `Theme.Timetablewidget`。
+- **应用内开屏加载页**：`ui/AppEntry.kt`，显示约 0.9 秒后淡入主界面——浅蓝渐变背景、圆形课表 Logo、应用名「BNU课表」、副标题「北京师范大学课程表」、底部加载指示器与「正在加载课表…」。系统开屏与 Compose 开屏使用同一 Logo 与相近底色，衔接自然。
 
 ## 功能
 
@@ -40,6 +66,7 @@
 
 ### 2. 课程管理（按课程全名合并展示）
 
+- 顶部左侧显示课程数量，右侧依次是 **「清空」**（红色描边按钮，位于「手动添加」左侧）和 **「手动添加」**。点击「清空」会先弹出确认框（“将删除全部 N 门课程的上课安排。”），确认后清空全部课程并刷新课表与小组件。
 - 不区分教务导入与手动添加；**课程全名相同**的课程合并为一张卡片；卡片标题只显示课程全名，**不显示简称**（简称只在课表、桌面小组件和课程详情弹窗中体现）。
 - 卡片不显示具体时刻，只显示节次区间（如 `3-4节`）。
 - 同名列出的上课安排先按 **周次、星期、节次、地点、教师** 完全相同去重。
@@ -83,7 +110,7 @@
 
 其他细节：
 
-- 支持自由调整大小（`SizeMode.Responsive`，从 2×2 到 5×3 等尺寸自动适配显示条数）；有简称的课程显示简称。
+- 支持自由调整大小（`SizeMode.Responsive`，从 2×2 到 5×3 等尺寸自动适配显示条数）；有简称的课程显示简称；无数据时标题显示「BNU课表」。
 - 没有数据时提示打开应用完成设置；明天没有课程、不在教学周内都有对应的空状态文案。
 - 自动刷新：在下一次内容真正变化的时刻（下一节课开始 / 结束、今天课程全部结束的时刻、21:00、零点跨天）安排一次性边界闹钟；WorkManager 每 30 分钟与 `updatePeriodMillis=1800000`（30 分钟）兜底；开机、系统时间 / 时区变化、应用更新后重新安排。
 - 小组件为纯文本 + 色块布局，**不使用任何 Bitmap / `content://` 图片**，不占用 Android 17 的 RemoteViews 位图内存预算，也不存在跨工作资料夹的 URI 授权问题。
@@ -108,7 +135,22 @@
 4. 解析每条课程的 `skdd` 上课安排文本，得到课程名、教师、星期、节次、周次和地点，并合并同一时间段的多周碎片；
 5. 用教务系统最新返回的课程替换当前全部课程，并立即刷新应用内课表和桌面小组件。同名课程已有的简称、颜色、备注会保留；教务未提供（为空）的课程代码、班级号、学分沿用已有值。
 
-**不再区分教务导入与手动添加**：`Course` 数据模型、JSON 存储（不再有 `source` 字段）和界面中都没有课程来源标记；旧版本数据里的 `source` 字段在读取时会被忽略。因此教务同步是"整表替换"语义，任何课程都可能在下次同步时被替换（同名课程的课程级信息会保留）。如果该学期还没有已选课程数据，会提示原因且不会清空现有课表。
+**不再区分教务导入与手动添加**：`Course` 数据模型、JSON 存储（不再有 `source` 字段）和界面中都没有课程来源标记；旧版本数据里的 `source` 字段在读取时会被忽略。因此教务同步是“整表替换”语义，任何课程都可能在下次同步时被替换（同名课程的课程级信息会保留）。如果该学期还没有已选课程数据，会提示原因且不会清空现有课表。
+
+## 签名与发布
+
+- `app/build.gradle.kts` 在 `signingConfigs` 中新增了 `release` 签名配置：从项目根目录的 `keystore.properties` 读取 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`；`buildTypes.release.signingConfig` 使用该配置。
+- **`keystore.properties` 与 `keystore/` 已加入 `.gitignore`，不会提交到公开仓库**；仓库中提供 [`keystore.properties.example`](keystore.properties.example) 作为模板。若本地没有 `keystore.properties`，release 构建会自动回退为 debug 签名，保证任何人都能直接构建。
+- 本机已生成发布 keystore：`keystore/bnu-timetable-release.jks`（PKCS12，RSA 2048，别名 `bnutimetable`，有效期约 30 年，证书 `CN=BNU Timetable, OU=Mobile, O=BNU, L=Beijing, ST=Beijing, C=CN`）。请妥善备份该文件与 `keystore.properties` 中的密码——后续版本升级必须使用同一签名。
+- 构建已签名发布包：
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :app:assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk（已签名，可用 apksigner verify --print-certs 校验）
+```
+
+- 已签名的 `app-release.apk` 已作为 GitHub Release `v1.0.0` 的附件发布，可在仓库 Releases 页面直接下载安装。
 
 ## 北师大教务 SDK 的 Kotlin 版
 
@@ -139,8 +181,13 @@ Python 版 SDK 只接受登录后的 Cookie；本项目将其课表相关能力�
 ## 项目结构
 
 ```
+design/
+├── icon.svg                   # SVG 图标源文件（512x512）
+├── icon-512.png               # 图标 PNG 预览
+├── splash-logo-preview.png    # 开屏 Logo 预览
+└── generate_icons.py          # 生成 SVG / 矢量图 / 旧版 PNG 图标的脚本
 app/src/main/java/org/crowkit/timetable_widget/
-├── MainActivity.kt
+├── MainActivity.kt            # installSplashScreen() + Compose 入口
 ├── data/
 │   ├── Models.kt              # SemesterConfig / Course（简称、班级号、备注等，无来源字段）/ AppData / WidgetSnapshot
 │   ├── PeriodTimes.kt         # 北师大 1-12 节作息时间
@@ -149,7 +196,7 @@ app/src/main/java/org/crowkit/timetable_widget/
 │   ├── CourseColors.kt        # 课程配色
 │   ├── CourseImport.kt        # 教务已选课程 -> 应用 Course（合并同时间段多周碎片）
 │   ├── CourseGrouping.kt      # 同名课程合并展示、周次上下限 m/M、单行/分行、1.5 倍行距标记
-│   ├── TimetableRepository.kt # SharedPreferences + StateFlow + 课程增删改 + 触发小组件刷新
+│   ├── TimetableRepository.kt # SharedPreferences + StateFlow + 课程增删改/清空 + 触发小组件刷新
 │   └── TimetableController.kt # 登录导入流程与状态
 ├── jiaowu/                    # 北师大教务 SDK Kotlin 仿写版
 │   ├── JiaowuClient.kt
@@ -161,9 +208,10 @@ app/src/main/java/org/crowkit/timetable_widget/
 │   ├── TimetableGlanceWidget.kt  # Glance 小组件 UI、Receiver、onCompositionError 兜底
 │   └── WidgetUpdater.kt          # 状态推送、刷新按钮、Worker、边界闹钟、维护 Receiver
 └── ui/
+    ├── AppEntry.kt            # 开屏加载界面 + 淡入主界面
     ├── TimetableApp.kt        # 根界面（紧凑底部导航、弹窗调度、requestPinAppWidget）
     ├── TimetableScreen.kt     # 窄周次条、滑动切周（含横向滑动动效）、周次选择弹窗、自适应周课表
-    ├── CoursesScreen.kt       # 同名合并的课程列表（共同信息与差异信息间 1.5 倍行距）
+    ├── CoursesScreen.kt       # 同名合并的课程列表（清空、手动添加、共同/差异信息 1.5 倍行距）
     ├── SettingsScreen.kt      # 学期（实时保存）、教务账号、添加到桌面
     ├── CourseDialogs.kt       # 新建课程、编辑课程信息、编辑/添加上课安排、课程详情、自绘日期选择
     └── theme/
@@ -175,10 +223,11 @@ app/src/main/java/org/crowkit/timetable_widget/
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:assembleDebug      # 调试包
+.\gradlew.bat :app:assembleRelease    # 已签名发布包（需要 keystore.properties，否则回退 debug 签名）
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`。也可以直接用 Android Studio 打开项目运行。
+产物：`app/build/outputs/apk/debug/app-debug.apk`、`app/build/outputs/apk/release/app-release.apk`。也可以直接用 Android Studio 打开项目运行。
 
 Release 构建说明：`app/build.gradle.kts` 的 `release.optimization` 只开启 `enable = true`，**不要**再设置只优化部分包的 `packageScope`——在 AGP 9.5 / R8 下只优化 `androidx.**`、`kotlin.**`、`kotlinx.**` 会导致 `kotlin.text` 内部类被跨包合并，运行时在 WorkManager 初始化处抛 `IllegalAccessError`。
 
@@ -202,13 +251,13 @@ $env:JIAOWU_TEST_PASSWORD = "<密码>"
 
 以下流程均已在模拟器上实际操作验证：
 
+- **全新安装已签名 Release 包**：应用名显示「BNU课表」，桌面图标为新的蓝色课表图标（自适应圆形遮罩正常）；启动时先显示系统开屏（圆形 Logo），接着是应用内开屏加载页（Logo + 「BNU课表」+「北京师范大学课程表」+ 加载指示器 +「正在加载课表…」），约 0.9 秒后淡入主界面。
 - 课表页：无顶部栏、窄周次条、5 列（无课周末隐藏）、12 节一屏完整显示；左右滑动切周（截取到切换中的横向滑动帧）、点击「第 X 周」弹窗选周、「回到本周」均正常。
-- 课程管理：按预期显示 `理论力学A` → `周一/三 3-4节 电106 晁伟`（单行）；`数学物理方法IIA` / `电动力学A` / `近代物理学` 的共同信息行与差异行之间可见半行空隙；列表标题不显示简称。
-- 详情弹窗：标题右侧有铅笔按钮、底部仅有「删除课程」没有「关闭」；铅笔打开「编辑课程信息」（课程名称、简称、班级号、学分、课程代码、备注、颜色）；安排右侧铅笔打开「编辑安排」（只有教师、地点、星期、节次、周次）；「＋ 添加」打开「添加安排」（课程级字段不可编辑，教师地点默认沿用已有安排）。
-- 编辑并保存简称 `Theory` 后，详情弹窗重新打开并显示「简称 Theory」，课表两条同名安排的课程块同时显示 `Theory`；重新登录教务同步后 `Theory` 仍保留（同名课程课程级信息在同步时保留），且旧课程被整表替换为新数据；随后清除简称恢复干净数据。
-- 设置页：只有学期、教务系统、桌面小组件三块；无「清除教务课程」按钮；第一周日期选择、实时保存与上一轮一致。
-- 小组件：今天有课未结束显示「今天 · 周三 / 还有 1 门课」并标记「上课中」；19:14 今天课程已全部结束（尚未到 21:00）显示「明天 · 周四 / 共 3 门课」；21:00 后同样展示明天全天；深色模式正常。
-- Release 构建（R8）可正常启动、显示课表与小组件。
+- 课程管理：标题栏右侧为「清空」+「手动添加」；`理论力学A` 等展示格式、半行空隙与上一轮一致；点击「清空」弹出确认框，取消后列表仍为 10 门课程，确认后列表清空并提示「已清空全部课程」；重新登录教务后恢复 10 门课程。
+- 详情弹窗、编辑课程信息 / 编辑安排、简称、同步整表替换等流程与上一轮实测一致。
+- 设置页：只有学期、教务系统、桌面小组件三块；无「清除教务课程」按钮；「添加到桌面」系统弹窗显示「BNU课表」。
+- 小组件：今天有课未结束显示「今天 · 周三 / 还有 1 门课」并标记「上课中」；今天课程已全部结束后（尚未到 21:00）显示「明天 · 周四 / 共 3 门课」；21:00 后同样展示明天全天；深色模式正常。
+- 发布包通过 `apksigner verify` 校验（APK Signature Scheme v2），`aapt2 dump badging` 显示 `application-label:'BNU课表'`。
 
 ## 隐私与安全
 
@@ -216,6 +265,7 @@ $env:JIAOWU_TEST_PASSWORD = "<密码>"
 - 只保存学号（用于下次预填）和登录后的教务 Cookie，关闭了 Android 自动备份（`android:allowBackup="false"`，并配置了排除全部内容的备份规则）。
 - 明文 HTTP 仅对 `cas.bnu.edu.cn` / `ss.bnu.edu.cn` 放行（`res/xml/network_security_config.xml`），因为教务入口会 302 到 `http://cas.bnu.edu.cn/cas/login`；其余域名只允许 HTTPS。
 - 课表数据仅保存在本机 `SharedPreferences` 中。
+- 发布签名 keystore 与密码（`keystore/`、`keystore.properties`）不纳入版本控制。
 
 ## 已知限制
 
@@ -228,3 +278,4 @@ $env:JIAOWU_TEST_PASSWORD = "<密码>"
 - 小组件按设备当前时区计算时间；跨时区旅行后会在下一次刷新时自动按新时区显示。
 - 课表网格在单节可用高度低于 44dp 的短屏设备上才会出现上下滚动。
 - 作息时间以教务部公布时间为准；如学校调整作息，请修改 `PeriodTimes.kt`。
+- 应用内开屏加载页固定展示约 0.9 秒，仅用于品牌展示与过渡，课表数据本身为同步读取。

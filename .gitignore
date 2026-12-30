@@ -10,3 +10,6 @@
 .kotlin
 *.jks
 *.keystore
+# 发布签名配置与本机 keystore 不纳入版本控制（参见 keystore.properties.example 与 README）
+/keystore.properties
+/keystore/

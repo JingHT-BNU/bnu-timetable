@@ -166,6 +166,11 @@ class TimetableRepository private constructor(context: Context) {
         current.copy(courses = current.courses.filterNot { course -> course.name == name })
     }
 
+    /** 清空全部课程（课程列表页「清空」按钮）。 */
+    fun clearAllCourses() = mutate { current ->
+        current.copy(courses = emptyList())
+    }
+
     fun clearSession() = mutate { it.copy(cookie = "") }
 
     /** 当前数据的小组件 JSON 快照。 */

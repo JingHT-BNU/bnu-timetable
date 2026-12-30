@@ -145,6 +145,10 @@ fun TimetableApp() {
                 1 -> CoursesScreen(
                     data = data,
                     onAdd = { showCreateDialog = true },
+                    onClearAll = {
+                        repo.clearAllCourses()
+                        showMessage("已清空全部课程")
+                    },
                     onCourseClick = { groupName = it.name },
                     onDeleteGroup = { name ->
                         repo.deleteCourseGroup(name)

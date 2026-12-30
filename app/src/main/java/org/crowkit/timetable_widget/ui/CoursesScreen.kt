@@ -20,7 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,8 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,11 +57,13 @@ import org.crowkit.timetable_widget.data.courseColorAt
 fun CoursesScreen(
     data: AppData,
     onAdd: () -> Unit,
+    onClearAll: () -> Unit,
     onCourseClick: (Course) -> Unit,
     onDeleteGroup: (String) -> Unit,
     onGoSettings: () -> Unit,
 ) {
     val groups = remember(data.courses) { buildCourseGroups(data.courses) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     if (groups.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -95,6 +103,16 @@ fun CoursesScreen(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // 「清空」按钮位于「手动添加」左侧，点击后二次确认再清空全部课程
+            OutlinedButton(
+                onClick = { showClearConfirm = true },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text("清空")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             FilledTonalButton(
                 onClick = onAdd,
                 shape = RoundedCornerShape(12.dp),
@@ -118,6 +136,25 @@ fun CoursesScreen(
                 )
             }
         }
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("清空课程", fontWeight = FontWeight.Bold) },
+            text = { Text("将删除全部 ${groups.size} 门课程的上课安排。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirm = false
+                    onClearAll()
+                }) {
+                    Text("清空", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+            },
+        )
     }
 }
 

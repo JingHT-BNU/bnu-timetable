@@ -2,4 +2,12 @@
 <resources>
 
     <style name="Theme.Timetablewidget" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 开屏界面（Android 12+ 系统 SplashScreen，低版本由 core-splashscreen 兼容） -->
+    <style name="Theme.Timetablewidget.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="windowSplashScreenAnimationDuration">300</item>
+        <item name="postSplashScreenTheme">@style/Theme.Timetablewidget</item>
+    </style>
 </resources>
